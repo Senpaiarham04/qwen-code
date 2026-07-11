@@ -32,7 +32,11 @@ export const DefaultAppLayout: React.FC = () => {
   const { columns: terminalWidth } = useTerminalSize();
   const hasAgents = agents.size > 0;
   const isAgentTab = activeView !== 'main' && agents.has(activeView);
-  const stickyTodoWidth = Math.min(uiState.mainAreaWidth, 64);
+
+  // Split-screen layout: 60% left (chat output), 40% right (input + todos)
+  const leftWidth = Math.floor(terminalWidth * 0.6);
+  const rightWidth = terminalWidth - leftWidth - 1; // 1 char gap
+  const stickyTodoWidth = Math.min(rightWidth, 64);
   const stickyTodoMaxVisibleItems = getStickyTodoMaxVisibleItems(
     uiState.terminalHeight,
   );
@@ -60,7 +64,7 @@ export const DefaultAppLayout: React.FC = () => {
   }, [activeView, refreshStatic]);
 
   return (
-    <Box flexDirection="column" width={terminalWidth}>
+    <Box flexDirection="row" width={terminalWidth}>
       {isAgentTab ? (
         <>
           {/* Agent view: chat history + agent-specific composer */}
@@ -72,19 +76,27 @@ export const DefaultAppLayout: React.FC = () => {
         </>
       ) : (
         <>
-          {/* Main view: conversation history + main composer / dialogs */}
-          <MainContent />
-          <Box flexDirection="column" ref={uiState.mainControlsRef}>
+          {/* Left panel (60%): conversation history */}
+          <Box width={leftWidth} flexDirection="column">
+            <MainContent />
+          </Box>
+
+          {/* Right panel (40%): todos + composer + dialogs */}
+          <Box
+            width={rightWidth}
+            flexDirection="column"
+            ref={uiState.mainControlsRef}
+          >
             {uiState.dialogsVisible ? (
               <Box
-                marginX={2}
+                marginX={1}
                 flexDirection="column"
-                width={uiState.mainAreaWidth}
+                width={rightWidth - 2}
                 height={dialogHeight}
                 overflow={uiState.constrainHeight ? 'hidden' : undefined}
               >
                 <DialogManager
-                  terminalWidth={uiState.terminalWidth}
+                  terminalWidth={rightWidth}
                   addItem={uiState.historyManager.addItem}
                 />
               </Box>
@@ -98,10 +110,10 @@ export const DefaultAppLayout: React.FC = () => {
                   />
                 )}
                 {uiState.btwItem && (
-                  <Box marginX={2} width={uiState.mainAreaWidth}>
+                  <Box marginX={1} width={rightWidth - 2}>
                     <BtwMessage
                       btw={uiState.btwItem.btw}
-                      containerWidth={uiState.mainAreaWidth}
+                      containerWidth={rightWidth}
                     />
                   </Box>
                 )}
@@ -109,34 +121,7 @@ export const DefaultAppLayout: React.FC = () => {
               </>
             )}
             <ExitWarning />
-            {/*
-              LiveAgentPanel — always-on roster of running subagents,
-              anchored beneath the input footer (mirrors Claude Code's
-              CoordinatorAgentStatus position). Hidden whenever any
-              dialog is open (auth / permission / background tasks /
-              etc.) so the modal surface doesn't compete with the
-              live roster, and the panel's own internal self-hide
-              handles the empty-roster case.
-
-              The panel renders INSIDE `mainControlsRef` so its rows
-              are picked up by `measureElement` in `AppContainer`'s
-              `controlsHeight` useLayoutEffect — `availableTerminalHeight`
-              then subtracts the panel's footprint and pending history
-              items in MainContent stop racing it for screen real
-              estate. (Pre-fix: the panel rendered outside the ref,
-              long Read/Bash output could push the composer + panel
-              off-screen — a regression vs PR #3768 which suppressed
-              the inline frame in the live phase.)
-
-              Panel uses `terminalWidth`, not `mainAreaWidth` —
-              `mainAreaWidth` is hard-capped at 100 cols (intended
-              for markdown / code blocks where soft-wrap matters);
-              live progress lines have nothing to soft-wrap, so the
-              panel wants the full terminal width.
-            */}
-            {!uiState.dialogsVisible && (
-              <LiveAgentPanel width={uiState.terminalWidth} />
-            )}
+            {!uiState.dialogsVisible && <LiveAgentPanel width={rightWidth} />}
           </Box>
         </>
       )}
